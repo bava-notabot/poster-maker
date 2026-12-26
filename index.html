@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gig Poster Maker</title>
+<meta name="claude:search" content="A music poster generator. Add an artist name and a photo to get a two-ink, halftone, screen-printed style concert poster. Shuffle colours and details, then save it as an image.">
+<link href="https://fonts.googleapis.com/css2?family=Shrikhand&family=Bungee&family=Monoton&family=Abril+Fatface&family=Bebas+Neue&family=Rubik+Mono+One&family=Pacifico&family=Rye&family=Righteous&family=Alfa+Slab+One&family=Permanent+Marker&family=Press+Start+2P&family=Lobster&family=Fascinate+Inline&family=Barlow+Condensed:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#dfe3e8;--ink:#171b2e;--panel:#fff;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#14161f;--ink:#eceef4;--panel:#222634}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#14161f;--ink:#eceef4;--panel:#222634}
+body{margin:0;background:radial-gradient(circle at 20% 0,#e8487f33,transparent 45%),radial-gradient(circle at 90% 30%,#2438a633,transparent 45%),var(--bg);color:var(--ink);font:600 17px 'Barlow Condensed',sans-serif}
+main{max-width:920px;margin:auto;padding:20px 16px;display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+canvas{flex:1 1 340px;max-width:100%;min-width:0;height:auto;box-shadow:0 10px 30px #0004}
+section{flex:1 1 260px;display:grid;gap:12px}
+h1{font:400 30px Shrikhand,serif;margin:0}
+label{display:grid;gap:4px}
+input,button{font:inherit;padding:9px;border-radius:4px;border:2px solid var(--ink);background:var(--panel);color:var(--ink);min-width:0}
+button{cursor:pointer;background:var(--ink);color:var(--bg)}
+#crate{max-width:440px;margin:0 auto;padding:10px 16px 40px;text-align:center}
+#stage{perspective:1300px;padding:20px 0}
+#bin{position:relative;height:560px;width:min(300px,76vw);margin:0 auto;transform-style:preserve-3d;transform-origin:50% 75% -110px;touch-action:none;cursor:grab;outline-offset:6px}
+.lp{position:absolute;left:6%;width:88%;bottom:14px;padding:0;border:0;background:#222;transform-origin:bottom;transition:transform .35s,opacity .35s;box-shadow:0 -3px 8px #0007;line-height:0}
+.lp img{width:100%;pointer-events:none}
+.wall{position:absolute;bottom:0;width:280px;height:190px;background:repeating-linear-gradient(#e9e6de 0 62px,#cfcabf 62px 64px)}
+#back,#front{position:absolute;bottom:0;left:0;right:0;height:130px;background:repeating-linear-gradient(#f8f6f1 0 42px,#dedad0 42px 44px);border-radius:3px}
+#back{height:230px;transform:translateZ(-250px)}
+#front{transform:translateZ(30px)}
+#floor{position:absolute;left:0;right:0;bottom:-140px;height:280px;background:repeating-linear-gradient(90deg,#d8d3c7 0 58px,#bdb7aa 58px 60px);transform:translateZ(-110px) rotateX(90deg)}
+#back::after,.wall::after{content:"";position:absolute;left:38%;top:30px;width:24%;height:28px;border-radius:20px;background:#3a332b}
+#front::after{content:"";position:absolute;left:38%;top:30px;width:24%;height:28px;border-radius:20px;background:#3a332b;box-shadow:inset 0 4px 6px #000a}
+#reel{overflow:hidden;padding:18px 0;background:#0b0c14}
+#track{display:flex;width:max-content;animation:roll linear infinite}
+#reel:hover #track{animation-play-state:paused}
+#track button{padding:0;margin-right:16px;border:0;background:none;line-height:0}
+#track img{height:180px;transition:transform .25s}
+#track button:hover img{transform:translateY(-8px) rotate(-2deg)}
+@keyframes roll{to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){#track{animation:none}#reel{overflow-x:auto}}
+#crate button.nav{margin:14px 6px 0}
+#float{position:fixed;inset:0;z-index:300;background:#0b0c14e6;display:none;place-content:center;justify-items:center;gap:18px;perspective:900px}
+#float.on{display:grid}
+#hover{position:relative;width:min(340px,62vw,46vh);animation:bob 4s ease-in-out infinite}
+#hover img{position:relative;width:100%;display:block;box-shadow:0 30px 50px #000c;touch-action:none;cursor:grab}
+#disc{position:absolute;top:18%;right:-32%;width:90%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#111 0 3%,#e8487f 3% 17%,transparent 17%),repeating-radial-gradient(circle,#111 0 3px,#2b2b30 3px 5px);animation:spin 3s linear infinite}
+@keyframes bob{50%{transform:translateY(-16px)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#hover,#disc{animation:none}.lp{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<canvas id="c" width="1000" height="1400" aria-label="Poster preview"></canvas>
+<section>
+<h1>Gig poster maker</h1>
+<label>Photo<input id="pic" type="file" accept="image/*"></label>
+<label>Photo zoom (drag the poster to move it)<input id="zoom" type="range" min="1" max="3" step="0.05" value="1"></label>
+<div id="fields" style="display:grid;gap:12px"></div>
+<label>Name font<select id="face" style="font:inherit;padding:9px"></select></label>
+<label style="display:flex;gap:8px;align-items:center">Colours<input type="color" id="c0" aria-label="Main ink"><input type="color" id="c1" aria-label="Accent ink"><input type="color" id="c2" aria-label="Paper"></label>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button id="sc">Shuffle colours</button><button id="sf">Shuffle font</button><button id="ss">Shuffle shape</button><button id="sd">Shuffle details</button></div>
+<button id="roll">Shuffle everything</button>
+<button id="save">Save poster</button>
+<button id="store">Put in my crate</button>
+<div id="msg" role="status">Shuffle keeps what you type. Clear a box to shuffle it again.</div>
+</section>
+</main>
+<div id="crate"><h1>My record crate</h1>
+<div id="stage"><div id="bin" tabindex="0" aria-label="Poster crate. Drag sideways to turn it, use arrow keys to flip through."></div></div>
+<button class="nav" id="prev">Flip back</button><button class="nav" id="next">Flip forward</button><button class="nav" id="view">Reset view</button>
+<p id="count" role="status"></p></div>
+<div id="reel" hidden><div id="track"></div></div>
+<div id="float"><div id="hover"><div id="disc"></div><img id="big" alt="Selected poster"></div>
+<div><button id="shut">Back to crate</button> <button id="get">Save</button> <button id="bin-it">Remove</button></div></div>
+<script>
+const $=i=>document.getElementById(i),c=$('c'),x=c.getContext('2d');
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const inks=[['#2438a6', '#ff5a4f', '#f1ead8'], ['#14543f', '#f29f05', '#efe9da'], ['#4b1d63', '#e8487f', '#f3e6dc'], ['#10303f', '#e4572e', '#dfe7dc'], ['#7a1f2b', '#2a9d8f', '#f0e4c9'], ['#111111', '#d62828', '#f2f0e9'], ['#0b3954', '#ff6663', '#e0ff4f'], ['#1d3557', '#e63946', '#f1faee'], ['#2d00f7', '#f20089', '#fff1e6'], ['#003049', '#f77f00', '#eae2b7'], ['#386641', '#bc4749', '#f2e8cf'], ['#5f0f40', '#fb8b24', '#fdf0d5'], ['#0f4c5c', '#e36414', '#fbf5ef'], ['#22223b', '#9a8c98', '#f2e9e4'], ['#f4f1de', '#e07a5f', '#14213d'], ['#ffd166', '#ef476f', '#1a1a2e'], ['#80ffdb', '#ff006e', '#10002b'], ['#6a040f', '#faa307', '#fff3b0'], ['#01497c', '#89c2d9', '#fefae0'], ['#3a5a40', '#dda15e', '#fefae0'], ['#9d0208', '#8ecae6', '#f8edeb'], ['#000000', '#00b4d8', '#ffdd00']];
+const faces=['Shrikhand', 'Bungee', 'Monoton', 'Abril Fatface', 'Bebas Neue', 'Rubik Mono One', 'Pacifico', 'Rye', 'Righteous', 'Alfa Slab One', 'Permanent Marker', 'Press Start 2P', 'Lobster', 'Fascinate Inline'];
+let face=faces[0],shape=0;
+const fields={artist:['Artist',['The Night Owls', 'Velvet Static', 'Paper Moons', 'Neon Monsoon', 'Midnight Mango', 'The Loose Wires', 'Cosmic Autos', 'Golden Hour', 'Static Bloom', 'The Rain Checks', 'Lunar Parade', 'Tin Roof Choir']],tour:['Tour or album',['The Slow Summer Tour', 'Songs for Late Trains', 'Live and Loud', 'One Night Only', 'Echoes and Ashes', 'Farewell to Fridays', 'The Monsoon Sessions', 'Unplugged', 'Side B Stories', 'Homecoming', 'World Tour of Nowhere', 'Encore']],date:['Date',['Fri 14 March', 'Sat 2 August', 'Sun 21 September', 'Thu 9 November', 'Sat 31 December', 'Fri 6 June', 'Sun 14 February', 'Wed 1 May', 'Sat 19 July', 'Fri 27 October']],venue:['Venue',['The Blue Room', 'Harbour Hall', 'Electric Garden', 'The Old Foundry', 'Moonlight Arena', 'The Basement', 'Marina Stage', 'Copper Theatre', 'Rooftop 9', 'The Velvet Barn', 'Town Hall', 'Sunset Grounds']],info:['Doors and price',['Doors 7 pm, $8', 'Doors 8 pm, $12', 'Doors 9 pm, free entry', 'All ages, $5', 'Doors 6 pm, sold out', 'Two shows nightly', 'Bring a friend, $10', 'Limited seats, $15']]};
+const d={},typed=new Set();let img=null,ink=inks[0];
+for(const [k,[label]] of Object.entries(fields)){
+  const l=document.createElement('label'),i=document.createElement('input');
+  i.id=k;i.maxLength=k==='artist'?30:34;
+  i.oninput=()=>{d[k]=i.value;i.value?typed.add(k):typed.delete(k);draw()};
+  l.append(label,i);$('fields').append(l);
+}
+const sync=()=>{ink.forEach((v,i)=>$('c'+i).value=v);$('face').value=face};
+const newInk=()=>ink=pick(inks.filter(v=>v!==ink));
+const newFace=()=>{face=pick(faces.filter(v=>v!==face));document.fonts.load(`40px "${face}"`).then(draw,draw)};
+const newShape=()=>shape=(shape+1+Math.floor(Math.random()*5))%6;
+const newDetails=()=>{for(const k in fields)if(!typed.has(k))$(k).value=d[k]=pick(fields[k][1].filter(v=>v!==d[k]))};
+function roll(){newInk();newFace();newShape();newDetails();sync();draw()}
+for(const f of faces)$('face').add(new Option(f,f));
+$('face').onchange=()=>{face=$('face').value;document.fonts.load(`40px "${face}"`).then(draw,draw)};
+[0,1,2].forEach(i=>$('c'+i).oninput=()=>{ink=[...ink];ink[i]=$('c'+i).value;draw()});
+for(const [id,fn] of [['sc',newInk],['sf',newFace],['ss',newShape],['sd',newDetails]])$(id).onclick=()=>{fn();sync();draw()};
+function text(s,px,py,size,color,font='Barlow Condensed',max=900){
+  x.fillStyle=color;x.textAlign='center';x.font=`${font==='Barlow Condensed'?600:400} ${size}px "${font}",sans-serif`;x.fillText(s,px,py,max);
+}
+function halftone(){
+  const step=9,w=Math.ceil(900/step),h=Math.ceil(760/step),t=document.createElement('canvas');t.width=w;t.height=h;
+  const g=t.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);
+  const s=Math.max(w/img.width,h/img.height)*$('zoom').value,W=img.width*s,H=img.height*s;
+  g.drawImage(img,(w-W)*adj.x,(h-H)*adj.y,W,H);
+  const p=g.getImageData(0,0,w,h).data;x.fillStyle=ink[0];
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+    const n=(j*w+i)*4,dark=1-(.3*p[n]+.6*p[n+1]+.1*p[n+2])/255;
+    x.beginPath();x.arc(50+i*step,400+j*step,(parseInt(ink[2].slice(1,3),16)<100?1-dark:dark)*step*.72,0,7);x.fill();
+  }
+}
+function draw(){
+  const [main,pop,paper]=ink;
+  x.globalCompositeOperation='source-over';x.fillStyle=paper;x.fillRect(0,0,1000,1400);
+  x.save();x.beginPath();x.rect(50,400,900,750);x.clip();
+  if(img)halftone();
+  else for(let r=520;r>20;r-=26){x.strokeStyle=main;x.lineWidth=13;x.beginPath();x.arc(500,775,r,0,7);x.stroke()}
+  x.restore();
+  x.globalCompositeOperation=parseInt(paper.slice(1,3),16)<100?'screen':'multiply';x.fillStyle=x.strokeStyle=pop;x.beginPath();
+  if(shape===0)x.arc(720,520,210,0,7);
+  else if(shape===1){x.moveTo(700,390);x.lineTo(940,800);x.lineTo(460,800)}
+  else if(shape===2){x.moveTo(50,900);x.lineTo(950,620);x.lineTo(950,780);x.lineTo(50,1060)}
+  else if(shape===3)for(let r=0;r<5;r++)x.rect(50,880+r*56,900,18+r*5);
+  else if(shape===4)for(let i=0;i<32;i++)x.lineTo(720+(i%2?110:240)*Math.cos(i*Math.PI/16),560+(i%2?110:240)*Math.sin(i*Math.PI/16));
+  x.fill();
+  x.globalCompositeOperation='source-over';
+  const words=(d.artist||'Your Artist').split(' '),half=Math.ceil(words.length/2);
+  const lines=[words.slice(0,half).join(' '),words.slice(half).join(' ')].filter(Boolean);
+  lines.forEach((s,i)=>{const y=lines.length>1?180+i*170:265;text(s,507,y+7,165,pop,face);text(s,500,y,165,main,face)});
+  x.fillStyle=main;x.fillRect(50,1170,900,180);
+  text(d.tour||'',500,1225,52,paper,undefined,860);
+  text([d.date,d.venue].filter(Boolean).join('  |  '),500,1280,42,paper,undefined,860);
+  text(d.info||'',500,1326,32,paper,undefined,860);
+  for(let i=0;i<3500;i++){x.fillStyle=i%2?'#0001':'#fff3';x.fillRect((i*7919)%1000,(i*3571)%1400,2,2)}
+}
+$('pic').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const m=new Image();
+  m.onload=()=>{img=m;adj={x:.5,y:.5};$('zoom').value=1;c.style.touchAction='none';draw()};
+  m.onerror=()=>$('msg').textContent='That file could not be opened. Try a JPG or PNG.';
+  m.src=URL.createObjectURL(f);
+};
+$('roll').onclick=roll;
+let adj={x:.5,y:.5},grab=null;
+$('zoom').oninput=draw;
+c.onpointerdown=e=>{if(img){grab={x:e.clientX,y:e.clientY};c.setPointerCapture(e.pointerId)}};
+c.onpointerup=c.onpointercancel=()=>grab=null;
+c.onpointermove=e=>{
+  if(!grab)return;
+  const s=Math.max(900/img.width,750/img.height)*$('zoom').value,k=1000/c.clientWidth;
+  const ex=img.width*s-900,ey=img.height*s-750,clamp=v=>Math.min(1,Math.max(0,v));
+  if(ex>1)adj.x=clamp(adj.x-(e.clientX-grab.x)*k/ex);
+  if(ey>1)adj.y=clamp(adj.y-(e.clientY-grab.y)*k/ey);
+  grab={x:e.clientX,y:e.clientY};draw();
+};
+let dl=null;
+(async()=>{try{dl=window.claude&&await window.claude.use('downloads')}catch(e){}})();
+$('save').onclick=()=>c.toBlob(async blob=>{
+  const filename='gig-poster.png';
+  try{
+    if(dl)await dl.save({filename,data:blob});
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click()}
+  }catch(e){$('msg').textContent='The poster was not saved. Press Save poster to try again.'}
+});
+roll();
+document.fonts&&Promise.all(['Shrikhand','Barlow Condensed'].map(f=>document.fonts.load(`20px "${f}"`))).then(draw,draw);
+
+let kept=[],cur=0,ready=false;
+function idb(mode,run){
+  return new Promise((ok,no)=>{
+    const r=indexedDB.open('postercrate',1);
+    r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onerror=()=>no(r.error);
+    r.onsuccess=()=>{const db=r.result,tx=db.transaction('s',mode),q=run(tx.objectStore('s'));
+      tx.oncomplete=()=>{db.close();ok(q.result)};tx.onabort=()=>{db.close();no(tx.error)}};
+  });
+}
+const keep=()=>idb('readwrite',o=>o.put(kept,'all'));
+function place(){
+  [...$('bin').querySelectorAll('.lp')].forEach((b,i)=>{
+    const n=i-cur,gone=n<0||n>14;
+    b.dataset.base=n<0?'translateY(30px) rotateX(-55deg)':`translateY(${-n*7}px) translateZ(${-n*16}px)`;
+    b.style.transform=b.dataset.base;b.style.opacity=gone?0:1;b.style.pointerEvents=gone?'none':'auto';
+    b.tabIndex=gone?-1:0;
+  });
+  $('count').textContent=kept.length?`${cur+1} of ${kept.length}. Drag the crate to turn it. Tap the front poster to lift it.`:'Your crate is empty. Make a poster and put it in.';
+}
+function fill(){
+  $('bin').innerHTML='<div id="back"></div><div class="wall" style="left:-140px;transform:translateZ(-110px) rotateY(90deg)"></div><div class="wall" style="right:-140px;transform:translateZ(-110px) rotateY(90deg)"></div><div id="front"></div><div id="floor"></div>';
+  kept.forEach((src,i)=>{
+    const b=document.createElement('button'),m=document.createElement('img');
+    b.className='lp';m.src=src;m.alt='Poster '+(i+1);b.append(m);
+    b.onpointerenter=e=>{if(e.pointerType==='mouse')b.style.transform='translateY(-45px) '+b.dataset.base};
+    b.onpointerleave=()=>b.style.transform=b.dataset.base;
+    b.onclick=()=>{if(dragged)return;if(i!==cur){cur=i;place()}else lift(i)};
+    $('bin').append(b);
+  });
+  cur=Math.max(0,Math.min(cur,kept.length-1));place();reel();
+}
+let spin={x:0,y:0},tip=-10,turn=-24,dragged=false;
+function lift(i){
+  cur=i;place();spin={x:0,y:0};$('big').style.transform='';$('big').src=kept[i];$('float').classList.add('on');$('shut').focus();
+}
+function reel(){
+  $('track').replaceChildren();$('reel').hidden=!kept.length;
+  if(!kept.length)return;
+  const half=Math.max(1,Math.ceil(14/kept.length))*kept.length;
+  for(let j=0;j<half*2;j++){
+    const i=j%kept.length,b=document.createElement('button'),m=document.createElement('img');
+    m.src=kept[i];m.alt='Poster '+(i+1);b.append(m);b.onclick=()=>lift(i);$('track').append(b);
+  }
+  $('track').style.animationDuration=half*3+'s';
+}
+const turnCrate=()=>$('bin').style.transform=`rotateX(${tip}deg) rotateY(${turn}deg)`;
+turnCrate();
+function follow(el,move,end){
+  el.addEventListener('pointerdown',e=>{
+    let x=e.clientX,y=e.clientY;const sx=x,sy=y;dragged=false;
+    const mv=ev=>{
+      if(Math.hypot(ev.clientX-sx,ev.clientY-sy)>6)dragged=true;
+      if(dragged)move(ev.clientX-x,ev.clientY-y);x=ev.clientX;y=ev.clientY;
+    };
+    const up=ev=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);end&&end(ev.clientX-sx,ev.clientY-sy)};
+    addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up);
+  });
+}
+const flip=n=>{cur=Math.max(0,Math.min(kept.length-1,cur+n));place()};
+$('next').onclick=()=>flip(1);$('prev').onclick=()=>flip(-1);
+let wheelAt=0;
+$('bin').addEventListener('wheel',e=>{
+  const d=Math.sign(e.deltaY);
+  if((d>0&&cur>=kept.length-1)||(d<0&&cur<=0))return;
+  e.preventDefault();if(Date.now()-wheelAt>120){wheelAt=Date.now();flip(d)}
+},{passive:false});
+$('bin').onkeydown=e=>{if(e.key.startsWith('Arrow')){e.preventDefault();flip(e.key==='ArrowUp'||e.key==='ArrowRight'?1:-1)}};
+follow($('bin'),(dx,dy)=>{turn+=dx*.5;tip=Math.max(-85,Math.min(85,tip-dy*.4));turnCrate()});
+$('view').onclick=()=>{tip=-10;turn=-24;turnCrate()};
+const shut=()=>$('float').classList.remove('on');
+$('shut').onclick=shut;addEventListener('keydown',e=>{if(e.key==='Escape')shut()});
+$('big').draggable=false;
+follow($('big'),(dx,dy)=>{spin.y+=dx*.6;spin.x=Math.max(-40,Math.min(40,spin.x-dy*.3));$('big').style.transform=`rotateX(${spin.x}deg) rotateY(${spin.y}deg)`});
+$('get').onclick=async()=>{
+  const blob=new Blob([Uint8Array.from(atob($('big').src.split(',')[1]),ch=>ch.charCodeAt(0))],{type:'image/jpeg'}),filename='gig-poster.jpg';
+  try{
+    if(dl)await dl.save({filename,data:blob});
+    else{const a=document.createElement('a');a.href=$('big').src;a.download=filename;a.click()}
+  }catch(e){}
+};
+$('bin-it').onclick=async()=>{kept.splice(cur,1);shut();fill();try{await keep()}catch(e){$('count').textContent='That change could not be saved.'}};
+$('store').onclick=async()=>{
+  if(!ready){$('msg').textContent='The crate is not available in this browser right now.';return}
+  const t=document.createElement('canvas');t.width=600;t.height=840;t.getContext('2d').drawImage(c,0,0,600,840);
+  kept.unshift(t.toDataURL('image/jpeg',.85));
+  try{await keep();cur=0;fill();$('msg').textContent='Poster added to your crate.'}
+  catch(e){kept.shift();$('msg').textContent='The crate could not store this poster. Your storage may be full.'}
+};
+fill();
+idb('readonly',o=>o.get('all')).then(v=>{kept=v||[];ready=true;fill()},()=>$('count').textContent='Your crate could not be opened. Reload to try again.');
+</script>
+</body>
+</html>
